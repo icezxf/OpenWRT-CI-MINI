@@ -13,6 +13,9 @@ CONFIG_PACKAGE_luci-theme-aurora=y
 #CONFIG_PACKAGE_luci-app-aurora-config=y
 CONFIG_PACKAGE_luci-app-hd-idle=y
 
+#网络唤醒（官方 luci-app-wol，etherwake 自动带入）
+CONFIG_PACKAGE_luci-app-wol=y
+
 #应用过滤 OAF（luci-app-oaf + 守护进程 appfilter + 内核模块 kmod-oaf）
 CONFIG_PACKAGE_luci-app-oaf=y
 CONFIG_PACKAGE_appfilter=y
@@ -26,7 +29,6 @@ CONFIG_EASYTIER_INCLUDE_WEBCONSOLE=n
 
 #删除插件
 CONFIG_PACKAGE_luci-app-attendedsysupgrade=n
-CONFIG_PACKAGE_luci-app-wol=n
 #参数调整
 CONFIG_CCACHE=y
 CONFIG_DEVEL=y
