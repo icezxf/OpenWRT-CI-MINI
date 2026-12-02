@@ -27,6 +27,10 @@ CONFIG_PACKAGE_luci-app-easytier=y
 #内置 Web 控制台（约 +8.5MB），不需要可改为 =n
 CONFIG_EASYTIER_INCLUDE_WEBCONSOLE=n
 
+#透明代理 Honk（eBPF，依赖 kmod-sched-bpf / sqlite3-cli / v2ray-geoip 等，由依赖自动带入）
+CONFIG_PACKAGE_honk=y
+CONFIG_PACKAGE_luci-app-honk=y
+
 #删除插件
 CONFIG_PACKAGE_luci-app-attendedsysupgrade=n
 #参数调整
