@@ -11,7 +11,7 @@ CONFIG_PACKAGE_luci-app-ttyd=y
 CONFIG_PACKAGE_coreutils-base64=y
 CONFIG_PACKAGE_luci-theme-aurora=y
 #CONFIG_PACKAGE_luci-app-aurora-config=y
-CONFIG_PACKAGE_luci-app-hd-idle=y
+CONFIG_PACKAGE_luci-app-hd-idle=n
 
 #网络唤醒（官方 luci-app-wol，etherwake 自动带入）
 CONFIG_PACKAGE_luci-app-wol=y
