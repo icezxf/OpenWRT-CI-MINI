@@ -20,15 +20,28 @@ if [ -f "$WIFI_SH" ]; then
 	#修改WIFI密码
 	sed -i "s/BASE_WORD='.*'/BASE_WORD='$WRT_WORD'/g" $WIFI_SH
 elif [ -f "$WIFI_UC" ]; then
-	#修改WIFI名称
-	sed -i "s/ssid='.*'/ssid='$WRT_SSID'/g" $WIFI_UC
-	#修改WIFI密码
-	sed -i "s/key='.*'/key='$WRT_WORD'/g" $WIFI_UC
+	#新版 mac80211.uc 改为函数生成，ssid='...' 这类字面量已不存在，这里直接改生成逻辑
+	#修改WIFI名称（去掉 -2.4G / -5.2G 频段后缀，两个频段同名）
+	if grep -q "return substr(hostname, 0, size) + '-' + suffix;" $WIFI_UC; then
+		sed -i "s|return substr(hostname, 0, size) + '-' + suffix;|return '$WRT_SSID';|" $WIFI_UC
+	else
+		echo "WARNING: default_ssid 结构与预期不符，WIFI 名称可能未生效！"
+	fi
+	#修改WIFI密码（默认回退值）
+	if grep -q "preset.key : '12345678'" $WIFI_UC; then
+		sed -i "s|preset.key : '12345678'|preset.key : '$WRT_WORD'|" $WIFI_UC
+	else
+		echo "WARNING: 默认 WIFI 密码结构与预期不符！"
+	fi
 	#修改WIFI地区
-	sed -i "s/country='.*'/country='CN'/g" $WIFI_UC
-	#修改WIFI加密
-	sed -i "s/encryption='.*'/encryption='psk2+ccmp'/g" $WIFI_UC
+	sed -i "s/'US'/'CN'/" $WIFI_UC
+	#加密方式已由 mac80211.uc 内置为 psk2+ccmp / sae+ccmp，无需修改
 fi
+
+#投放自定义文件（默认旁路由配置等）
+mkdir -p ./files
+cp -a $GITHUB_WORKSPACE/files/. ./files/
+chmod +x ./files/etc/uci-defaults/* 2>/dev/null
 
 CFG_FILE="./package/base-files/files/bin/config_generate"
 #修改默认IP地址
