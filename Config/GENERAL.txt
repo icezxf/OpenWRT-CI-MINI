@@ -22,7 +22,7 @@ CONFIG_PACKAGE_kmod-oaf=y
 CONFIG_PACKAGE_easytier=y
 CONFIG_PACKAGE_luci-app-easytier=y
 #内置 Web 控制台（约 +8.5MB），不需要可改为 =n
-CONFIG_EASYTIER_INCLUDE_WEBCONSOLE=y
+CONFIG_EASYTIER_INCLUDE_WEBCONSOLE=n
 
 #删除插件
 CONFIG_PACKAGE_luci-app-attendedsysupgrade=n
