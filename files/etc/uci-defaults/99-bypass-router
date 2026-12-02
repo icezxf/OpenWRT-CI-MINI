@@ -1,0 +1,30 @@
+#!/bin/sh
+#
+# 默认旁路由模式（首次启动执行一次，成功后自动删除）
+#   本机 192.168.1.3，上级路由 192.168.1.1
+#   关闭 WAN，本机提供 DHCP，网关/DNS 都指向本机
+#
+
+[ -f /etc/config/network ] || exit 0
+
+uci -q set network.lan.ipaddr='192.168.1.3'
+uci -q set network.lan.netmask='255.255.255.0'
+uci -q set network.lan.gateway='192.168.1.1'
+uci -q set network.lan.dns='192.168.1.1'
+uci -q set network.lan.delegate='0'
+uci -q set network.wan.auto='0'
+uci -q set network.wan6.auto='0'
+uci -q commit network
+
+uci -q set dhcp.lan.ignore='0'
+uci -q set dhcp.lan.start='100'
+uci -q set dhcp.lan.limit='150'
+uci -q set dhcp.lan.leasetime='12h'
+uci -q set dhcp.lan.ra='disabled'
+uci -q set dhcp.lan.dhcpv6='disabled'
+uci -q delete dhcp.lan.dhcp_option
+uci -q add_list dhcp.lan.dhcp_option='3,192.168.1.3'
+uci -q add_list dhcp.lan.dhcp_option='6,192.168.1.3'
+uci -q commit dhcp
+
+exit 0
