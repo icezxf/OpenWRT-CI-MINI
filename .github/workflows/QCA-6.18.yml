@@ -55,8 +55,8 @@ jobs:
       WRT_NAME: NERCH_Plus
       #默认WIFI名称
       WRT_SSID: "sh雅典娜"
-      #默认WIFI密码
-      WRT_WORD: gpsgpsgp
+      #默认WIFI密码，仅作 release 提示（真实密码走 Secrets 的 WIFI_PW，不要写在这里）
+      WRT_WORD: 已通过 Secrets 设置
       #默认地址（旁路由模式）
       WRT_IP: 192.168.1.3
       #默认登录密码，仅作 release 提示（真实密码走 Secrets 的 ROOT_PW，不要写在这里）
