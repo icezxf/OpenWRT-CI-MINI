@@ -184,6 +184,7 @@ jobs:
       - name: Custom Settings
         env:
           ROOT_PW: ${{ secrets.ROOT_PW }}
+          WIFI_PW: ${{ secrets.WIFI_PW }}
         run: |
           . $GITHUB_WORKSPACE/Scripts/function.sh
           cd ./wrt/
