@@ -182,6 +182,8 @@ jobs:
           $GITHUB_WORKSPACE/Scripts/Handles.sh
 
       - name: Custom Settings
+        env:
+          ROOT_PW: ${{ secrets.ROOT_PW }}
         run: |
           . $GITHUB_WORKSPACE/Scripts/function.sh
           cd ./wrt/
