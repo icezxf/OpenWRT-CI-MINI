@@ -43,6 +43,30 @@ mkdir -p ./files
 cp -a $GITHUB_WORKSPACE/files/. ./files/
 chmod +x ./files/etc/uci-defaults/* 2>/dev/null
 
+#默认 root 密码：从 GitHub Secrets 读取，构建时再生成哈希，仓库里不留明文与哈希
+if [ -n "$ROOT_PW" ]; then
+	mkdir -p ./files/etc/uci-defaults
+	ROOT_HASH=$(openssl passwd -6 "$ROOT_PW")
+	cat > ./files/etc/uci-defaults/99-root-password <<EOF
+#!/bin/sh
+ROOT_HASH='$ROOT_HASH'
+
+[ -f /etc/shadow ] || exit 0
+
+if grep -q "^root:\$ROOT_HASH:" /etc/shadow; then
+	exit 0
+fi
+
+sed -i "s|^root:[^:]*:|root:\$ROOT_HASH:|" /etc/shadow
+
+exit 0
+EOF
+	chmod +x ./files/etc/uci-defaults/99-root-password
+	echo "root 密码已由 Secrets 注入"
+else
+	echo "WARNING: 未设置 ROOT_PW secret，固件 root 将是空密码！"
+fi
+
 CFG_FILE="./package/base-files/files/bin/config_generate"
 #修改默认IP地址
 sed -i "s/192\.168\.[0-9]*\.[0-9]*/$WRT_IP/g" $CFG_FILE
