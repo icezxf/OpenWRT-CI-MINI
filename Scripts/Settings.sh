@@ -14,11 +14,17 @@ sed -i "s/(\(luciversion || ''\))/(\1) + (' \/ DaeWRT-$WRT_DATE')/g" $(find ./fe
 
 WIFI_SH=$(find ./target/linux/{mediatek/filogic,qualcommax}/base-files/etc/uci-defaults/ -type f -name "*set-wireless.sh" 2>/dev/null)
 WIFI_UC="./package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc"
+#WIFI 密码从 GitHub Secrets 读取（WIFI_PW），仓库里不留明文；没设置时保持内置默认值
+WIFI_KEY="$WIFI_PW"
+[ -n "$WIFI_KEY" ] || echo "WARNING: 未设置 WIFI_PW secret，将保留内置默认 WIFI 密码，请刷机后自行修改！"
+
 if [ -f "$WIFI_SH" ]; then
 	#修改WIFI名称
 	sed -i "s/BASE_SSID='.*'/BASE_SSID='$WRT_SSID'/g" $WIFI_SH
 	#修改WIFI密码
-	sed -i "s/BASE_WORD='.*'/BASE_WORD='$WRT_WORD'/g" $WIFI_SH
+	if [ -n "$WIFI_KEY" ]; then
+		sed -i "s/BASE_WORD='.*'/BASE_WORD='$WIFI_KEY'/g" $WIFI_SH
+	fi
 elif [ -f "$WIFI_UC" ]; then
 	#新版 mac80211.uc 改为函数生成，ssid='...' 这类字面量已不存在，这里直接改生成逻辑
 	#修改WIFI名称（去掉 -2.4G / -5.2G 频段后缀，两个频段同名）
@@ -28,10 +34,12 @@ elif [ -f "$WIFI_UC" ]; then
 		echo "WARNING: default_ssid 结构与预期不符，WIFI 名称可能未生效！"
 	fi
 	#修改WIFI密码（默认回退值）
-	if grep -q "preset.key : '12345678'" $WIFI_UC; then
-		sed -i "s|preset.key : '12345678'|preset.key : '$WRT_WORD'|" $WIFI_UC
-	else
-		echo "WARNING: 默认 WIFI 密码结构与预期不符！"
+	if [ -n "$WIFI_KEY" ]; then
+		if grep -q "preset.key : '12345678'" $WIFI_UC; then
+			sed -i "s|preset.key : '12345678'|preset.key : '$WIFI_KEY'|" $WIFI_UC
+		else
+			echo "WARNING: 默认 WIFI 密码结构与预期不符！"
+		fi
 	fi
 	#修改WIFI地区
 	sed -i "s/'US'/'CN'/" $WIFI_UC
