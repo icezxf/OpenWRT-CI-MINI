@@ -1,0 +1,10 @@
+#!/bin/sh
+# 首次启动启用并启动 podman 服务，让 LuCI 的 Podman 页面开箱可用
+# 执行后自动删除；若不想开机自启，删掉 /etc/rc.d/S99podman 即可
+
+[ -x /etc/init.d/podman ] || exit 0
+
+/etc/init.d/podman enable
+/etc/init.d/podman start
+
+exit 0
