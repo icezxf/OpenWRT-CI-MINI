@@ -46,6 +46,23 @@ elif [ -f "$WIFI_UC" ]; then
 	#加密方式已由 mac80211.uc 内置为 psk2+ccmp / sae+ccmp，无需修改
 fi
 
+#podman 依赖的 Rust 包需要 rust 工具链：本树（VIKINGYFY/immortalwrt main）缺少 rust 支持，
+#而 feeds/packages master 已把 lang/rust 移出。从 openwrt-25.12 分支取回旧式 rust 工具链，
+#并把 podman 栈对齐到同一分支（podman/crun/aardvark-dns/netavark）
+if [ ! -d ./feeds/packages/lang/rust ]; then
+	_imm_pkg="$(mktemp -d)"
+	git clone -q --depth=1 --single-branch -b openwrt-25.12 https://github.com/immortalwrt/packages "$_imm_pkg/packages"
+	for _p in lang/rust utils/podman utils/crun net/aardvark-dns net/netavark; do
+		rm -rf "./feeds/packages/$_p"
+		cp -a "$_imm_pkg/packages/$_p" "./feeds/packages/$_p"
+	done
+	rm -rf "$_imm_pkg"
+	mkdir -p ./package/feeds/packages
+	ln -sfn ../../../feeds/packages/lang/rust ./package/feeds/packages/rust
+	rm -rf ./tmp/.packageinfo ./tmp/.packageinfo.* ./tmp/info 2>/dev/null
+	echo "rust 工具链与 podman 依赖已从 openwrt-25.12 分支补齐"
+fi
+
 #投放自定义文件（默认旁路由配置等）
 mkdir -p ./files
 cp -a $GITHUB_WORKSPACE/files/. ./files/
