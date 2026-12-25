@@ -1,8 +1,20 @@
 #!/bin/sh
 # 首次启动启用并启动 podman 服务，让 LuCI 的 Podman 页面开箱可用
-# 执行后自动删除；若不想开机自启，删掉 /etc/rc.d/S99podman 即可
+#
+# podman 包自带的 90-podman 只加了 podman→wan 的转发；
+# 本固件是旁路由（WAN 关闭，出网走 lan 的 192.168.1.1），
+# 这里补一条 podman→lan，否则容器出不了网。
 
 [ -x /etc/init.d/podman ] || exit 0
+
+if uci -q get firewall.podman >/dev/null; then
+	if ! uci -q get firewall.podman_lan >/dev/null; then
+		uci -q set firewall.podman_lan='forwarding'
+		uci -q set firewall.podman_lan.src='podman'
+		uci -q set firewall.podman_lan.dest='lan'
+		uci -q commit firewall
+	fi
+fi
 
 /etc/init.d/podman enable
 /etc/init.d/podman start
