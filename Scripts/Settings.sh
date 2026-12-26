@@ -14,9 +14,11 @@ sed -i "s/(\(luciversion || ''\))/(\1) + (' \/ DaeWRT-$WRT_DATE')/g" $(find ./fe
 
 WIFI_SH=$(find ./target/linux/{mediatek/filogic,qualcommax}/base-files/etc/uci-defaults/ -type f -name "*set-wireless.sh" 2>/dev/null)
 WIFI_UC="./package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc"
-#WIFI 密码从 GitHub Secrets 读取（WIFI_PW），仓库里不留明文；没设置时保持内置默认值
-WIFI_KEY="$WIFI_PW"
-[ -n "$WIFI_KEY" ] || echo "WARNING: 未设置 WIFI_PW secret，将保留内置默认 WIFI 密码，请刷机后自行修改！"
+#优先用 GitHub Secrets，未设置时退回默认值（开箱即用）
+WIFI_KEY="${WIFI_PW:-gpsgpsgp}"
+ROOT_HASH_PW="${ROOT_PW:-boc95566}"
+[ -n "$WIFI_PW" ] || echo "INFO: 未设置 WIFI_PW secret，使用默认 WIFI 密码"
+[ -n "$ROOT_PW" ] || echo "INFO: 未设置 ROOT_PW secret，使用默认 root 密码"
 
 if [ -f "$WIFI_SH" ]; then
 	#修改WIFI名称
@@ -26,24 +28,46 @@ if [ -f "$WIFI_SH" ]; then
 		sed -i "s/BASE_WORD='.*'/BASE_WORD='$WIFI_KEY'/g" $WIFI_SH
 	fi
 elif [ -f "$WIFI_UC" ]; then
-	#新版 mac80211.uc 改为函数生成，ssid='...' 这类字面量已不存在，这里直接改生成逻辑
-	#修改WIFI名称（去掉 -2.4G / -5.2G 频段后缀，两个频段同名）
-	if grep -q "return substr(hostname, 0, size) + '-' + suffix;" $WIFI_UC; then
-		sed -i "s|return substr(hostname, 0, size) + '-' + suffix;|return '$WRT_SSID';|" $WIFI_UC
-	else
-		echo "WARNING: default_ssid 结构与预期不符，WIFI 名称可能未生效！"
-	fi
-	#修改WIFI密码（默认回退值）
-	if [ -n "$WIFI_KEY" ]; then
-		if grep -q "preset.key : '12345678'" $WIFI_UC; then
-			sed -i "s|preset.key : '12345678'|preset.key : '$WIFI_KEY'|" $WIFI_UC
-		else
-			echo "WARNING: 默认 WIFI 密码结构与预期不符！"
-		fi
-	fi
-	#修改WIFI地区
+	#新版 mac80211.uc 改为函数生成；用多层替换，不依赖单一行结构
+	#1) 直接改 default_ssid 返回值（去掉频段后缀，两频段同名）
+	sed -i "s|return substr(hostname, 0, size) + '-' + suffix;|return '$WRT_SSID';|" $WIFI_UC
+	#2) 改兜底字面量（防止上游改了 return 行后仍落到 OWRT / 12345678）
+	sed -i "s/'OWRT'/'$WRT_SSID'/g" $WIFI_UC
+	sed -i "s/'12345678'/'$WIFI_KEY'/g" $WIFI_UC
+	#3) 改旧版 preset.key 写法（若存在）
+	sed -i "s|preset.key : '12345678'|preset.key : '$WIFI_KEY'|g" $WIFI_UC
+	#4) 修改WIFI地区
 	sed -i "s/'US'/'CN'/" $WIFI_UC
 	#加密方式已由 mac80211.uc 内置为 psk2+ccmp / sae+ccmp，无需修改
+
+	#5) 始终投放开机覆盖脚本，兜底保证 /etc/config/wireless 名称与密码
+	mkdir -p ./files/etc/uci-defaults
+	cat > ./files/etc/uci-defaults/99-wifi-defaults <<EOF_WIFI
+#!/bin/sh
+# 覆盖默认 WiFi 名称与密码（首次启动执行一次，成功后自动删除）
+[ -f /etc/config/wireless ] || exit 0
+
+uci -q set wireless.default_radio0.ssid='$WRT_SSID'
+uci -q set wireless.default_radio0.key='$WIFI_KEY'
+uci -q set wireless.default_radio0.encryption='psk2+ccmp'
+uci -q set wireless.default_radio0.disabled='0'
+if uci -q get wireless.default_radio1 >/dev/null 2>&1; then
+	uci -q set wireless.default_radio1.ssid='$WRT_SSID'
+	uci -q set wireless.default_radio1.key='$WIFI_KEY'
+	uci -q set wireless.default_radio1.encryption='psk2+ccmp'
+	uci -q set wireless.default_radio1.disabled='0'
+fi
+if uci -q get wireless.default_radio2 >/dev/null 2>&1; then
+	uci -q set wireless.default_radio2.ssid='$WRT_SSID'
+	uci -q set wireless.default_radio2.key='$WIFI_KEY'
+	uci -q set wireless.default_radio2.encryption='psk2+ccmp'
+	uci -q set wireless.default_radio2.disabled='0'
+fi
+uci -q commit wireless
+
+exit 0
+EOF_WIFI
+	chmod +x ./files/etc/uci-defaults/99-wifi-defaults
 fi
 
 #podman 依赖的 Rust 包需要 rust 工具链：本树（VIKINGYFY/immortalwrt main）缺少 rust 支持，
@@ -72,9 +96,9 @@ cp -a $GITHUB_WORKSPACE/files/. ./files/
 chmod +x ./files/etc/uci-defaults/* 2>/dev/null
 
 #默认 root 密码：从 GitHub Secrets 读取，构建时再生成哈希，仓库里不留明文与哈希
-if [ -n "$ROOT_PW" ]; then
+if [ -n "$ROOT_HASH_PW" ]; then
 	mkdir -p ./files/etc/uci-defaults
-	ROOT_HASH=$(openssl passwd -6 "$ROOT_PW")
+	ROOT_HASH=$(openssl passwd -6 "$ROOT_HASH_PW")
 	cat > ./files/etc/uci-defaults/99-root-password <<EOF
 #!/bin/sh
 ROOT_HASH='$ROOT_HASH'
@@ -90,7 +114,7 @@ sed -i "s|^root:[^:]*:|root:\$ROOT_HASH:|" /etc/shadow
 exit 0
 EOF
 	chmod +x ./files/etc/uci-defaults/99-root-password
-	echo "root 密码已由 Secrets 注入"
+	echo "root 密码已注入（首次开机生效）"
 else
 	echo "WARNING: 未设置 ROOT_PW secret，固件 root 将是空密码！"
 fi
